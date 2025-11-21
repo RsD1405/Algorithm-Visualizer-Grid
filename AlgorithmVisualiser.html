@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Algorithm Visualisation</title>
+    <style>
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+        }
+
+        .bar {
+            display: flex;
+            flex-direction: row;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #pageTitle {
+            font-size: 25px;
+            margin-top: 10px;
+            margin-bottom: 10px;
+            margin-right: 20px;
+        }
+
+        .drowDown {
+            padding: 5px;
+            box-shadow: 0px 0px 5px gray;
+            border: none;
+            border-radius: 5px;
+        }
+
+        .drowDown:hover {
+            box-shadow: 0px 0px 7px gray;
+        }
+
+        .countLabel {
+            font-size: 20px;
+            margin-left: 5px;
+        }
+
+        .ctrlBtn {
+            font-size: 20px;
+            padding-top: 10px;
+            padding-bottom: 10px;
+            padding-left: 20px;
+            padding-right: 20px;
+            margin-right: 30px;
+            background-color: rgb(0, 0, 220);
+            color: white;
+            border: none;
+            border-radius: 5px;
+        }
+
+        .ctrlBtn:hover {
+            cursor: pointer;
+            background-color: rgb(0, 0, 250);
+        }
+
+        #container {
+            background-color: rgb(220, 220, 220);
+            border-radius: 20px;
+            box-shadow: 0px 0px 10px rgb(0, 0, 0);
+            display: grid;
+            margin: 20px;
+        }
+
+        .cell {
+            background-color: rgb(240, 240, 240);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border: 1px solid rgb(220, 220, 220);
+        }
+
+        .cell:hover {
+            cursor: pointer;
+            background-color: rgb(220, 220, 220);
+        }
+
+        .cell.coloured {
+            background-color: blue;
+        }
+
+        #controls {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 10px;
+        }
+
+        .limLabel {
+            margin-bottom: 10px;
+            margin-top: 10px;
+        }
+
+        .input {
+            width: 30px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="bar">
+        <label id="pageTitle">Shortest Path - Breadth First Search</label>
+        <select id="algoDropDown" class="drowDown">
+            <option value="bfs">BFS</option>
+            <option value="dfs">DFS</option>
+            <option value="dijkstra">Dijkstra</option>
+            <option value="aStar">A*</option>
+            <option value="aStarW">Weighted A*</option>
+        </select>
+    </div>
+    <div class="bar">
+        <div id="container"></div>
+        <div id="controls">
+            <label class="limLabel">Start:
+                <label>0,0</label>
+            </label>
+            <label class="limLabel">End:
+                <label>24,24</label>
+            </label>
+            <span><br></span>
+            <label class="limLabel" for="slider">Speed</label>
+            <input type="range" id="speedSlider" name="slider" min="0" max="100" step="25" value="50">
+            <span><br></span>
+            <label class="limLabel" for="slider">Random Maps</label>
+            <label>Density</label>
+            <input type="range" id="densitySlider" name="slider" min="25" max="100" step="25" value="50">
+            <button class="ctrlBtn" id="randomButton">Generate</button>
+        </div>
+    </div>
+    <div class="bar">
+        <button id="playButton" class="ctrlBtn">Play</button>
+        <button id="resetButton" class="ctrlBtn">Reset</button>
+        <button id="clearButton" class="ctrlBtn">Clear</button>
+        <label class="countLabel">Nodes Visited:</label>
+        <label id="countLabel2" class="countLabel">0</label>
+    </div>
+    <script>
+        const container = document.getElementById("container");
+        const playBut = document.getElementById("playButton");
+        const resetBut = document.getElementById("resetButton");
+        const cleartBut = document.getElementById("clearButton");
+        const randBut = document.getElementById("randomButton");
+        const algoSelect = document.getElementById("algoDropDown");
+        const pageTitle = document.getElementById("pageTitle");
+
+        algoSelect.addEventListener('change', () => { ddSelected() });
+
+        const obstaclesData = new Map();
+
+        const contanerWidth = 500;
+        const containerHeight = 500;
+
+        // Change resolution
+        const cellSize = 20;
+
+        // Biasing Heuristic
+        //const e = 0.1;
+
+        const rows = containerHeight / cellSize;
+        const cols = contanerWidth / cellSize;
+
+        // Change animation speed
+        let visitDelay = 20;
+        const pathDelay = 20;
+
+        container.innerHTML = '';
+        container.style.width = `${contanerWidth}px`
+        container.style.height = `${containerHeight}px`;
+        container.style.padding = '10px';
+        container.style.gridTemplateRows = `repeat(${rows}, ${cellSize}px)`;
+        container.style.gridTemplateColumns = `repeat(${cols}, ${cellSize}px)`;
+        //container.style.gap = '1px';
+
+        const cellData = new Map();
+        // cellInfo retrieval: cell = cellData.get('row,col');
+
+        function createCells() {
+            for (let row = 0; row < rows; row++) {
+                for (let col = 0; col < cols; col++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.style.width = `${cellSize}px`;
+                    cell.style.height = `${cellSize}px`;
+
+                    const cellInfo = { row, col, coloured: false };
+                    cell.dataset.row = row;
+                    cell.dataset.col = col;
+                    cellData.set(`${row},${col}`, cellInfo);
+
+                    cell.addEventListener('mousedown', () => {
+                        drawing = true;
+                        cell.classList.add('coloured');
+                        obstaclesData.set(`${row},${col}`, cellInfo);
+                        cellInfo.coloured = true;
+                    });
+                    cell.addEventListener('mouseover', () => {
+                        if (drawing) {
+                            cell.classList.add('coloured');
+                            obstaclesData.set(`${row},${col}`, cellInfo);
+                            cellInfo.coloured = true;
+                        }
+                    });
+                    container.appendChild(cell);
+                }
+            }
+            document.body.addEventListener('mouseup', () => drawing = false);
+        }
+        createCells();
+
+        playBut.addEventListener('click', () => {
+            const start = cellData.get("0,0");
+            //const end = cellData.get(`${rows-1},${cols-1}`);
+            const end = cellData.get("24,24");
+            let op = algoSelect.value;
+            switch (op) {
+                case "bfs":
+                    bfs(start, end);
+                    break;
+                case "dfs":
+                    dfs(start, end);
+                    break;
+                case "aStar":
+                    aStar(start, end);
+                    break;
+                case "aStarW":
+                    aStar(start, end, 0.1);
+                    break;
+                case "dijkstra":
+                    dijkstra(start, end);
+                    break;
+            }
+        });
+
+        resetBut.addEventListener('click', () => {
+            drawObstacles();
+            count = 0;
+            countLabel.textContent = count;
+        })
+
+        cleartBut.addEventListener('click', () => {
+            container.innerHTML = '';
+            cellData.clear();
+            obstaclesData.clear();
+            createCells();
+            count = 0;
+            countLabel.textContent = count;
+        })
+
+        randBut.addEventListener('click', () => {
+            container.innerHTML = '';
+            cellData.clear();
+            obstaclesData.clear();
+            createCells();
+            count = 0;
+            countLabel.textContent = count;
+            let r1 = Number(densitySlider.value);
+            let r2 = 0.3;
+            switch (r1) {
+                case 25:
+                    r2 = 0.15;
+                    break;
+                case 50:
+                    r2 = 0.2;
+                    break;
+                case 75:
+                    r2 = 0.25;
+                    break;
+                case 100:
+                    r2 = 0.3;
+                    break;
+            }
+            generateRandomObstacles(r2);
+        })
+        const speedSlider = document.getElementById("speedSlider");
+        const densitySlider = document.getElementById("densitySlider");
+
+        speedSlider.addEventListener('input', () => {
+            let val = Number(speedSlider.value);
+            switch (val) {
+                case 0:
+                    visitDelay = 100;
+                    break;
+                case 25:
+                    visitDelay = 50;
+                    break;
+                case 50:
+                    visitDelay = 20;
+                    break;
+                case 75:
+                    visitDelay = 10;
+                    break;
+                case 100:
+                    visitDelay = 5;
+                    break;
+            }
+        });
+
+        function sleep(ms) {
+            return new Promise((resolve) => setTimeout(resolve, ms));
+        }
+        const countLabel = document.getElementById("countLabel2");
+        countLabel.style.color = "red";
+        let count = 0;
+
+        // Graphics
+
+        function ddSelected() {
+            let op = algoSelect.value;
+            switch (op) {
+                case "bfs":
+                    pageTitle.textContent = "Shortest Path - Breadth First Search";
+                    break;
+                case "dfs":
+                    pageTitle.textContent = "Depth First Search";
+                    break;
+                case "aStar":
+                    pageTitle.textContent = "Shortest Path - A*";
+                    break;
+                case "aStarW":
+                    pageTitle.textContent = "Shortest Path - Weighted A*";
+                    break;
+                case "dijkstra":
+                    pageTitle.textContent = "Shortest Path - Dijkstra";
+                    break;
+            }
+        }
+
+        function colourCell(row, col, colour = "lime") {
+            const selector = `[data-row='${row}'][data-col='${col}']`;
+            const cell = document.querySelector(selector);
+            if (cell) {
+                cell.style.backgroundColor = colour;
+            }
+        }
+
+        function drawObstacles() {
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const cell = cellData.get(`${r},${c}`);
+                    if (cell.coloured) colourCell(r, c, "blue");
+                    else colourCell(r, c, "rgb(240, 240, 240)");
+                }
+            }
+            /*
+             for (const [key, cell] of obstaclesData) {
+                 let r = cell.row;
+                 let c = cell.col;
+                 if (cell.coloured) colourCell(r, c, "blue");
+                     else colourCell(r, c, "rgb(240, 240, 240)");
+             }
+             */
+        }
+
+        function clearObstacles() {
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    const cell = cellData.get(`${r},${c}`);
+                    if (cell.coloured) {
+                        colourCell(r, c, "rgb(240, 240, 240)");
+                        cell.coloured = false;
+                        cellData.set(`${r},${c}`, cell);
+                    }
+                }
+            }
+        }
+
+        async function drawPath(path) {
+            for (let i = 0; i < path.length; i++) {
+                const cell = path[i];
+                let colour = "lime";
+                if (i == 0) colour = "red";
+                else if (i == path.length - 1) colour = "red";
+                await sleep(pathDelay);
+                colourCell(cell.row, cell.col, colour);
+            }
+        }
+
+        function generateRandomObstacles(probability = 0.3) {
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    let key = `${r},${c}`;
+                    let cell = cellData.get(key);
+                    if (Math.random() < probability &&
+                        key != '0,0' &&
+                        key != '24,24') {
+                        cell.coloured = true;
+                        colourCell(r, c, "blue");
+                        cellData.set(key, cell);
+                    }
+                }
+            }
+        }
+        //generateRandomObstacles(0.25);
+
+        // Helper functions
+        function dist(start, end) {
+            let d = Math.abs(start.row - end.row) + Math.abs(start.col - end.col);
+            return d;
+        }
+
+        //Algorithms
+        async function bfs(start, end) {
+            const queue = [start];
+            const visited = new Set([`${start.row},${start.col}`]);
+            const parent = new Map();
+
+            colourCell(start.row, start.col, "red");
+            colourCell(end.row, end.col, "red");
+
+            while (queue.length > 0) {
+                const curr = queue.shift();
+                const key = `${curr.row},${curr.col}`;
+
+                // Animation
+                let rw = curr.row;
+                let cl = curr.col;
+                let colour = "yellow";
+                if (rw == start.row && cl == start.col) colour = "red";
+                else if (rw == end.row && cl == end.col) colour = "red";
+                await sleep(visitDelay);
+                colourCell(rw, cl, colour);
+                countLabel.textContent = ++count;
+
+                if (curr === end) {
+                    const path = [];
+                    let node = curr;
+                    while (node) {
+                        path.unshift(node);
+                        const parentKey = parent.get(`${node.row},${node.col}`);
+                        node = parentKey ? cellData.get(parentKey) : null;
+                    }
+                    drawObstacles();
+                    colourCell(start.row, start.col, "red");
+                    colourCell(end.row, end.col, "red");
+                    await drawPath(path);
+                    return;
+                }
+
+                if (curr.coloured) continue;
+
+                const { row: r, col: c } = curr;
+
+                const directions = [
+                    [0, -1],
+                    [0, 1],
+                    [-1, 0],
+                    [1, 0],
+                ];
+
+                for (const [dr, dc] of directions) {
+                    const nr = r + dr;
+                    const nc = c + dc;
+
+                    if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+                        const neighborKey = `${nr},${nc}`;
+                        if (!visited.has(neighborKey)) {
+                            const neighbor = cellData.get(neighborKey);
+                            if (neighbor && !neighbor.coloured) {
+                                queue.push(neighbor);
+                                visited.add(neighborKey);
+                                parent.set(neighborKey, key);
+                            }
+                        }
+                    }
+                }
+            }
+
+            console.log("No path found");
+        }
+
+        async function dfs(start, end) {
+            const stack = [start];
+            const visited = new Set([`${start.row},${start.col}`]);
+            const parent = new Map();
+
+            colourCell(start.row, start.col, "red");
+            colourCell(end.row, end.col, "red");
+
+            while (stack.length > 0) {
+                const curr = stack.pop();
+                const key = `${curr.row},${curr.col}`;
+
+                // Animation
+                let rw = curr.row;
+                let cl = curr.col;
+                let colour = "yellow";
+                if (rw == start.row && cl == start.col) colour = "red";
+                else if (rw == end.row && cl == end.col) colour = "red";
+                await sleep(visitDelay);
+                colourCell(rw, cl, colour);
+                countLabel.textContent = ++count;
+
+                if (curr === end) {
+                    const path = [];
+                    let node = curr;
+                    while (node) {
+                        path.unshift(node);
+                        const parentKey = parent.get(`${node.row},${node.col}`);
+                        node = parentKey ? cellData.get(parentKey) : null;
+                    }
+                    drawObstacles();
+                    colourCell(start.row, start.col, "red");
+                    colourCell(end.row, end.col, "red");
+                    await drawPath(path);
+                    return;
+                }
+
+                if (curr.coloured) continue;
+
+                const { row: r, col: c } = curr;
+
+                const directions = [
+                    [0, -1],
+                    [0, 1],
+                    [-1, 0],
+                    [1, 0],
+                ];
+
+                for (const [dr, dc] of directions) {
+                    const nr = r + dr;
+                    const nc = c + dc;
+
+                    if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+                        const neighborKey = `${nr},${nc}`;
+                        if (!visited.has(neighborKey)) {
+                            const neighbor = cellData.get(neighborKey);
+                            if (neighbor && !neighbor.coloured) {
+                                stack.push(neighbor);
+                                visited.add(neighborKey);
+                                parent.set(neighborKey, key);
+                            }
+                        }
+                    }
+                }
+            }
+
+            console.log("No path found");
+        }
+
+        async function aStar(start, end, e = 0) {
+            const queue = new MinHeap();
+            queue.enqueue(start, 0);
+            const visited = new Set([`${start.row},${start.col}`]);
+            const parent = new Map();
+            const gCosts = new Map();
+            gCosts.set(`${start.row},${start.col}`, 0);
+
+            colourCell(start.row, start.col, "red");
+            colourCell(end.row, end.col, "red");
+
+            while (!queue.isEmpty()) {
+                let currNode = queue.dequeue();
+                const curr = currNode.item;
+                const key = `${curr.row},${curr.col}`;
+
+                // Animation
+                let rw = curr.row;
+                let cl = curr.col;
+                let colour = "yellow";
+                if (rw == start.row && cl == start.col) colour = "red";
+                else if (rw == end.row && cl == end.col) colour = "red";
+                await sleep(visitDelay);
+                colourCell(rw, cl, colour);
+                countLabel.textContent = ++count;
+
+                if (curr.row === end.row && curr.col === end.col) {
+                    const path = [];
+                    let node = curr;
+                    while (node) {
+                        path.unshift(node);
+                        const parentKey = parent.get(`${node.row},${node.col}`);
+                        node = parentKey ? cellData.get(parentKey) : null;
+                    }
+                    drawObstacles();
+                    colourCell(start.row, start.col, "red");
+                    colourCell(end.row, end.col, "red");
+                    await drawPath(path);
+                    return;
+                }
+
+                if (curr.coloured) continue;
+
+                const { row: r, col: c } = curr;
+
+                const directions = [
+                    [0, -1],
+                    [0, 1],
+                    [-1, 0],
+                    [1, 0],
+                ];
+
+                for (const [dr, dc] of directions) {
+                    const nr = r + dr;
+                    const nc = c + dc;
+
+                    if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+                        const neighborKey = `${nr},${nc}`;
+                        const neighbor = cellData.get(neighborKey);
+                        if (!neighbor || neighbor.coloured) continue;
+
+                        const tentativeG = gCosts.get(key) + 1;
+
+                        if (!gCosts.has(neighborKey) || tentativeG < gCosts.get(neighborKey)) {
+                            gCosts.set(neighborKey, tentativeG);
+                            parent.set(neighborKey, key);
+                            let h = dist({ row: nr, col: nc }, end);
+                            const f = tentativeG + h + (h * e);
+                            if (!visited.has(neighborKey)) {
+                                queue.enqueue(neighbor, f);
+                                visited.add(neighborKey);
+                            }
+                        }
+                    }
+                }
+            }
+
+            console.log("No path found");
+        }
+
+        async function dijkstra(start, end) {
+            const queue = new MinHeap();
+            queue.enqueue(start, 0);
+            const visited = new Set([`${start.row},${start.col}`]);
+            const parent = new Map();
+            const gCosts = new Map();
+            gCosts.set(`${start.row},${start.col}`, 0);
+
+            colourCell(start.row, start.col, "red");
+            colourCell(end.row, end.col, "red");
+
+            while (!queue.isEmpty()) {
+                let currNode = queue.dequeue();
+                const curr = currNode.item;
+                const key = `${curr.row},${curr.col}`;
+
+                // Animation
+                let rw = curr.row;
+                let cl = curr.col;
+                let colour = "yellow";
+                if (rw == start.row && cl == start.col) colour = "red";
+                else if (rw == end.row && cl == end.col) colour = "red";
+                await sleep(visitDelay);
+                colourCell(rw, cl, colour);
+                countLabel.textContent = ++count;
+
+                if (curr.row === end.row && curr.col === end.col) {
+                    const path = [];
+                    let node = curr;
+                    while (node) {
+                        path.unshift(node);
+                        const parentKey = parent.get(`${node.row},${node.col}`);
+                        node = parentKey ? cellData.get(parentKey) : null;
+                    }
+                    drawObstacles();
+                    colourCell(start.row, start.col, "red");
+                    colourCell(end.row, end.col, "red");
+                    await drawPath(path);
+                    return;
+                }
+
+                if (curr.coloured) continue;
+
+                const { row: r, col: c } = curr;
+
+                const directions = [
+                    [0, -1],
+                    [0, 1],
+                    [-1, 0],
+                    [1, 0],
+                ];
+
+                for (const [dr, dc] of directions) {
+                    const nr = r + dr;
+                    const nc = c + dc;
+
+                    if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+                        const neighborKey = `${nr},${nc}`;
+                        const neighbor = cellData.get(neighborKey);
+                        if (!neighbor || neighbor.coloured) continue;
+
+                        const tentativeG = gCosts.get(key) + 1;
+
+                        if (!gCosts.has(neighborKey) || tentativeG < gCosts.get(neighborKey)) {
+                            gCosts.set(neighborKey, tentativeG);
+                            parent.set(neighborKey, key);
+                            const f = tentativeG;
+                            if (!visited.has(neighborKey)) {
+                                queue.enqueue(neighbor, f);
+                                visited.add(neighborKey);
+                            }
+                        }
+                    }
+                }
+            }
+
+            console.log("No path found");
+        }
+
+        // test
+        const path = [
+            { row: 20, col: 21, coloured: false },
+            { row: 17, col: 9, coloured: false },
+            { row: 5, col: 1, coloured: false },
+            { row: 13, col: 6, coloured: false },
+            { row: 16, col: 19, coloured: false },
+        ];
+        //drawPath(path);
+
+        // 530, 453, 161
+
+        class MinHeap {
+            constructor() {
+                this.heap = [];
+            }
+
+            enqueue(item, priority) {
+                this.heap.push({ item, priority });
+                this._bubbleUp();
+            }
+
+            dequeue() {
+                if (this.isEmpty()) return null;
+                const min = this.heap[0];
+                const end = this.heap.pop();
+                if (!this.isEmpty()) {
+                    this.heap[0] = end;
+                    this._bubbleDown();
+                }
+                return min;
+            }
+
+            isEmpty() {
+                return this.heap.length === 0;
+            }
+
+            _bubbleUp() {
+                let index = this.heap.length - 1;
+                const element = this.heap[index];
+                while (index > 0) {
+                    let parentIndex = Math.floor((index - 1) / 2);
+                    let parent = this.heap[parentIndex];
+                    if (element.priority >= parent.priority) break;
+                    this.heap[index] = parent;
+                    index = parentIndex;
+                }
+                this.heap[index] = element;
+            }
+
+            _bubbleDown() {
+                let index = 0;
+                const length = this.heap.length;
+                const element = this.heap[0];
+
+                while (true) {
+                    let leftIdx = 2 * index + 1;
+                    let rightIdx = 2 * index + 2;
+                    let swapIndex = null;
+
+                    if (leftIdx < length) {
+                        const left = this.heap[leftIdx];
+                        if (left.priority < element.priority) {
+                            swapIndex = leftIdx;
+                        }
+                    }
+
+                    if (rightIdx < length) {
+                        const right = this.heap[rightIdx];
+                        const left = this.heap[leftIdx]; // Safe to reference, we already checked
+                        if (
+                            (swapIndex === null && right.priority < element.priority) ||
+                            (swapIndex !== null && right.priority < left.priority)
+                        ) {
+                            swapIndex = rightIdx;
+                        }
+                    }
+
+                    if (swapIndex === null) break;
+                    this.heap[index] = this.heap[swapIndex];
+                    index = swapIndex;
+                }
+
+                this.heap[index] = element;
+            }
+        }
+
+    </script>
+</body>
+
+</html>

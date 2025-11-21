@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Algorithm Visualisation</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="bar">
+        <label id="pageTitle">Shortest Path - Breadth First Search</label>
+        <select id="algoDropDown" class="drowDown">
+            <option value="bfs">BFS</option>
+            <option value="dfs">DFS</option>
+            <option value="dijkstra">Dijkstra</option>
+            <option value="aStar">A*</option>
+            <option value="aStarW">Weighted A*</option>
+            <option value="gB">Greedy Best</option>
+        </select>
+    </div>
+    <div class="bar">
+        <div id="container"></div>
+        <div id="controls">
+            <label class="limLabel">Start:
+                <label id="startLab"></label>
+            </label>
+            <label class="limLabel">End:
+                <label id="endLab"></label>
+            </label>
+            <span><br></span>
+            <label class="limLabel" for="slider">Speed</label>
+            <input type="range" id="speedSlider" name="slider" min="0" max="100" step="25" value="50">
+            <span><br></span>
+            <label class="limLabel" for="slider">Random Maps</label>
+            <label>Density</label>
+            <input type="range" id="densitySlider" name="slider" min="25" max="100" step="25" value="50">
+            <button class="ctrlBtn" id="randomButton">Generate</button>
+            <span><br></span>
+            <span><br></span>
+            <label class="countLabel">Nodes Visited:
+                <label id="countLabel2" class="countLabel">0</label>
+            </label>
+            <span><br></span>
+            <label class="countLabel">Path Length:
+                <label id="countLabel3" class="countLabel">0</label>
+            </label>
+            
+        </div>
+    </div>
+    <div class="bar">
+        <button id="playButton" class="ctrlBtn">Play</button>
+        <button id="resetButton" class="ctrlBtn">Reset</button>
+        <button id="clearButton" class="ctrlBtn">Clear</button>
+
+    </div>
+    <script src="script.js"></script>
+    <script src="functions.js"></script>
+    <script src="minHeap.js"></script>
+    <script src="mapGeneration.js"></script>
+</body>
+
+</html>
